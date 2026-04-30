@@ -1,0 +1,227 @@
+\
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>多 Agent 协同运营自动化系统</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #fff;
+      --text: #202532;
+      --muted: #667085;
+      --line: #e4e7ec;
+      --accent: #245bff;
+      --danger: #b42318;
+      --warn: #b54708;
+      --ok: #027a48;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    }
+    header {
+      padding: 28px 40px;
+      background: linear-gradient(135deg, #172554, #1d4ed8);
+      color: white;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+    header p {
+      margin: 0;
+      opacity: .88;
+    }
+    main {
+      max-width: 1180px;
+      margin: 24px auto;
+      padding: 0 20px 60px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 10px 28px rgba(16,24,40,.06);
+      padding: 20px;
+    }
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    textarea, input {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    textarea {
+      min-height: 160px;
+      resize: vertical;
+    }
+    button {
+      width: 100%;
+      margin-top: 14px;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      background: var(--accent);
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #eef4ff;
+      color: #3538cd;
+      margin-right: 8px;
+    }
+    .risk-low { background: #ecfdf3; color: var(--ok); }
+    .risk-medium { background: #fffaeb; color: var(--warn); }
+    .risk-high { background: #fef3f2; color: var(--danger); }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #101828;
+      color: #f9fafb;
+      border-radius: 14px;
+      padding: 16px;
+      overflow: auto;
+      max-height: 680px;
+    }
+    .agent-run {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      margin: 12px 0;
+    }
+    .agent-run h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+    .small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>多 Agent 协同运营自动化系统</h1>
+  <p>任务理解 → 多 Agent 协作 → 风控审核 → 结果汇总 → 审计留痕</p>
+</header>
+
+<main>
+  <section class="card">
+    <label for="objective">运营任务</label>
+    <textarea id="objective">分析最近 30 天沉默用户原因，并制定会员促活方案，生成短信、邮件和企微触达内容。</textarea>
+
+    <label for="tenant" style="margin-top: 14px;">租户 ID</label>
+    <input id="tenant" value="demo" />
+
+    <button id="submitBtn" onclick="createTask()">运行多 Agent 任务</button>
+
+    <p class="hint">
+      默认使用 Mock LLM，可直接跑通。配置 .env 后可切换真实大模型。
+    </p>
+  </section>
+
+  <section class="card">
+    <div id="summary">
+      <span class="pill">等待任务</span>
+      <span class="small">提交后将在这里显示结果。</span>
+    </div>
+    <div id="runs"></div>
+    <pre id="output">{}</pre>
+  </section>
+</main>
+
+<script>
+async function createTask() {
+  const btn = document.getElementById("submitBtn");
+  const objective = document.getElementById("objective").value.trim();
+  const tenant_id = document.getElementById("tenant").value.trim() || "demo";
+  const output = document.getElementById("output");
+  const summary = document.getElementById("summary");
+  const runs = document.getElementById("runs");
+
+  if (!objective) {
+    alert("请输入运营任务");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerText = "运行中...";
+  summary.innerHTML = '<span class="pill">运行中</span><span class="small">Agent 正在协同处理任务。</span>';
+  runs.innerHTML = "";
+  output.textContent = "{}";
+
+  try {
+    const resp = await fetch("/api/tasks", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({objective, tenant_id, channel: "web"})
+    });
+
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error(data.detail || "请求失败");
+    }
+
+    const risk = data.risk_level || "unknown";
+    const riskClass = risk === "low" ? "risk-low" : (risk === "high" ? "risk-high" : "risk-medium");
+
+    summary.innerHTML = `
+      <span class="pill ${riskClass}">风险：${risk}</span>
+      <span class="pill">状态：${data.status}</span>
+      <span class="small">任务 ID：${data.id}</span>
+    `;
+
+    runs.innerHTML = (data.agent_runs || []).map(r => `
+      <div class="agent-run">
+        <h3>${r.agent_name} <span class="pill">${r.status}</span></h3>
+        <div class="small">${r.started_at} - ${r.ended_at || ""}</div>
+      </div>
+    `).join("");
+
+    output.textContent = JSON.stringify(data.result, null, 2);
+  } catch (err) {
+    summary.innerHTML = '<span class="pill risk-high">失败</span>';
+    output.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "运行多 Agent 任务";
+  }
+}
+</script>
+</body>
+</html>

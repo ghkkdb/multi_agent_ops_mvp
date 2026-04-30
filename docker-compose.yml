@@ -1,0 +1,10 @@
+services:
+  multi-agent-ops:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_PROVIDER: mock
+      DATABASE_URL: /app/data/ops_agent.db
+    volumes:
+      - ./data:/app/data
